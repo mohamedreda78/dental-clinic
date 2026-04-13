@@ -1,0 +1,126 @@
+import sqlite3
+from datetime import datetime
+
+# ====================== الاتصال بالداتا بيز (دائم) ======================
+conn = sqlite3.connect('dental_clinic.db')   # هذا الملف هيتم إنشاؤه في نفس مجلد البرنامج
+cursor = conn.cursor()
+
+# إنشاء الجداول (لو مش موجودة)
+cursor.execute('''
+CREATE TABLE IF NOT EXISTS patients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_name TEXT NOT NULL,
+    age INTEGER,
+    gender TEXT,
+    date_of_birth TEXT,
+    contact_number TEXT,
+    address TEXT,
+    medical_history TEXT,
+    allergies TEXT,
+    chief_complaint TEXT,
+    diagnosis TEXT,
+    treatment_plan TEXT,
+    dentist_signature TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+)
+''')
+
+cursor.execute('''
+CREATE TABLE IF NOT EXISTS teeth_status (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER,
+    tooth_number INTEGER NOT NULL,
+    status TEXT,
+    notes TEXT,
+    FOREIGN KEY (patient_id) REFERENCES patients(id)
+)
+''')
+
+conn.commit()
+
+print("✅ الداتا بيز جاهزة وحفظها دائم (dental_clinic.db)")
+
+# ====================== دالة إضافة مريض ======================
+def add_patient():
+    print("\n" + "="*50)
+    print("=== إدخال بيانات مريض جديد ===")
+    print("="*50)
+
+    name = input("اسم المريض: ").strip()
+    age = input("العمر: ").strip()
+    age = int(age) if age.isdigit() else None
+    
+    gender = input("النوع (Male / Female): ").strip()
+    dob = input("تاريخ الميلاد (YYYY-MM-DD) أو اضغط Enter: ").strip()
+    phone = input("رقم التليفون: ").strip()
+    address = input("العنوان: ").strip()
+    med_history = input("التاريخ المرضي: ").strip()
+    allergies = input("الحساسية: ").strip()
+    complaint = input("الشكوى الرئيسية: ").strip()
+    diagnosis = input("التشخيص: ").strip()
+    plan = input("خطة العلاج: ").strip()
+    signature = input("توقيع الدكتور: ").strip()
+
+    cursor.execute('''
+        INSERT INTO patients (
+            patient_name, age, gender, date_of_birth, contact_number, address,
+            medical_history, allergies, chief_complaint, diagnosis, 
+            treatment_plan, dentist_signature
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (name, age, gender, dob, phone, address, med_history, allergies, 
+          complaint, diagnosis, plan, signature))
+    
+    patient_id = cursor.lastrowid
+    conn.commit()
+    
+    print(f"\n✅ تم حفظ المريض بنجاح - رقم المريض: {patient_id}")
+    return patient_id
+
+# ====================== إدخال حالة الأسنان ======================
+def add_teeth_status(patient_id):
+    print("\n" + "="*50)
+    print("=== إدخال حالة الأسنان (رقم السن من 1 إلى 32) ===")
+    print("اكتب 'done' أو 'خلص' عشان تنتهي\n")
+    
+    while True:
+        tooth_input = input("رقم السن: ").strip()
+        
+        if tooth_input.lower() in ['done', 'خلص', 'exit']:
+            break
+            
+        try:
+            tooth_num = int(tooth_input)
+            if not 1 <= tooth_num <= 32:
+                print("❌ رقم السن لازم يكون بين 1 و 32")
+                continue
+                
+            status = input(f"حالة السن رقم {tooth_num} (مثال: Caries, Missing, Filling, Normal, Crown...): ").strip()
+            notes = input("ملاحظات إضافية (اختياري): ").strip()
+            
+            cursor.execute('''
+                INSERT INTO teeth_status (patient_id, tooth_number, status, notes)
+                VALUES (?, ?, ?, ?)
+            ''', (patient_id, tooth_num, status, notes))
+            
+            conn.commit()
+            print(f"   ✅ تم حفظ السن رقم {tooth_num}")
+            
+        except ValueError:
+            print("❌ برجاء إدخال رقم صحيح للسن")
+
+# ====================== التشغيل الرئيسي ======================
+if __name__ == "__main__":
+    try:
+        while True:
+            patient_id = add_patient()
+            add_teeth_status(patient_id)
+            
+            again = input("\nهل تريد إضافة مريض آخر؟ (نعم / لا): ").strip().lower()
+            if again not in ['نعم', 'yes', 'y']:
+                break
+                
+    except KeyboardInterrupt:
+        print("\n\nتم إيقاف البرنامج.")
+    finally:
+        conn.close()
+        print("✅ تم حفظ كل البيانات بنجاح وإغلاق الداتا بيز.")
